@@ -1,0 +1,943 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  binaryTargets = ["native", "darwin-arm64"]
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// =====================================================
+// CORE ENTITIES
+// =====================================================
+
+model Company {
+  id                      BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  name                    String    @db.VarChar(255)
+  domain                  String?   @db.VarChar(100)
+  logo_url                String?   @db.VarChar(500)
+  timezone                String    @default("America/Sao_Paulo") @db.VarChar(50)
+  locale                  String    @default("pt-BR") @db.VarChar(10)
+  min_response_threshold  Int       @default(5) @db.UnsignedInt
+  is_active               Boolean   @default(true)
+  created_at              DateTime  @default(now())
+  updated_at              DateTime  @default(now()) @updatedAt
+
+  // Relations
+  users                   AppUser[]
+  teams                   Team[]
+  cycles                  Cycle[]
+  objectives              Objective[]
+  surveys                 Survey[]
+  integrations            Integration[]
+  webhookSubscriptions    WebhookSubscription[]
+  auditLogs               AuditLog[]
+  accessPolicies          AccessPolicy[]
+  userRoles               UserRole[]
+  teamMembers             TeamMember[]
+  keyResults              KeyResult[]
+  checkins                KrCheckin[]
+  objectiveLinks          ObjectiveLink[]
+  personSkills            PersonSkill[]
+  skillAssessments        SkillAssessment[]
+  orgUnits                OrgUnit[]
+  employments             Employment[]
+  feedbackItems           FeedbackItem[]
+  kudos                   Kudos[]
+  oneOnOnes               OneOnOne[]
+  surveyDispatches        SurveyDispatch[]
+  surveyResponses         SurveyResponse[]
+  sessions                Session[]
+
+  @@map("company")
+}
+
+model AppUser {
+  id                BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id        BigInt    @db.UnsignedBigInt
+  email             String    @db.VarChar(255)
+  password_hash     String    @db.VarChar(255)
+  first_name        String    @db.VarChar(100)
+  last_name         String    @db.VarChar(100)
+  avatar_url        String?   @db.VarChar(500)
+  phone             String?   @db.VarChar(20)
+  birth_date        DateTime? @db.Date
+  hire_date         DateTime? @db.Date
+  is_active         Boolean   @default(true)
+  last_login_at     DateTime?
+  email_verified_at DateTime?
+  created_at        DateTime  @default(now())
+  updated_at        DateTime  @default(now()) @updatedAt
+  deleted_at        DateTime?
+
+  // Relations
+  company           Company   @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  roles             UserRole[]
+  employments       Employment[]
+  teamMemberships   TeamMember[]
+  ownedObjectives   Objective[] @relation("ObjectiveOwner")
+  keyResults        KeyResult[]
+  checkins          KrCheckin[]
+  feedbackGiven     FeedbackItem[] @relation("FeedbackFrom")
+  feedbackReceived  FeedbackItem[] @relation("FeedbackTo")
+  kudosGiven        Kudos[] @relation("KudosFrom")
+  kudosReceived     Kudos[] @relation("KudosTo")
+  oneOnOnesAsManager OneOnOne[] @relation("OneOnOneManager")
+  oneOnOnesAsEmployee OneOnOne[] @relation("OneOnOneEmployee")
+  skillAssessments  SkillAssessment[]
+  personSkills      PersonSkill[]
+  sessions          Session[]
+  auditLogs         AuditLog[]
+
+  @@unique([company_id, email])
+  @@index([company_id])
+  @@index([email])
+  @@index([is_active])
+  @@map("app_user")
+}
+
+model Team {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id  BigInt    @db.UnsignedBigInt
+  name        String    @db.VarChar(255)
+  description String?   @db.Text
+  color       String?   @db.VarChar(7)
+  is_active   Boolean   @default(true)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @default(now()) @updatedAt
+  deleted_at  DateTime?
+
+  // Relations
+  company     Company      @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  members     TeamMember[]
+  objectives  Objective[]
+
+  @@index([company_id])
+  @@index([is_active])
+  @@map("team")
+}
+
+model TeamMember {
+  id         BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id BigInt    @db.UnsignedBigInt
+  team_id    BigInt    @db.UnsignedBigInt
+  user_id    BigInt    @db.UnsignedBigInt
+  role       TeamRole  @default(member)
+  joined_at  DateTime? @default(now())
+  left_at    DateTime?
+  is_active  Boolean   @default(true)
+  created_at DateTime  @default(now())
+  updated_at DateTime  @default(now()) @updatedAt
+
+  // Relations
+  company Company @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  team    Team    @relation(fields: [team_id], references: [id], onDelete: Cascade)
+  user    AppUser @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([team_id, user_id, is_active], name: "uk_team_member_one_active")
+  @@index([company_id])
+  @@index([team_id])
+  @@index([user_id])
+  @@map("team_member")
+}
+
+enum TeamRole {
+  member
+  lead
+  admin
+}
+
+// =====================================================
+// ACCESS CONTROL (RBAC + ABAC)
+// =====================================================
+
+model AccessRole {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  name        String    @unique @db.VarChar(50)
+  description String?   @db.Text
+  is_system   Boolean   @default(false)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @default(now()) @updatedAt
+
+  // Relations
+  permissions RolePermission[]
+  userRoles   UserRole[]
+
+  @@map("access_role")
+}
+
+model AccessPermission {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  resource    String    @db.VarChar(100)
+  action      String    @db.VarChar(50)
+  description String?   @db.Text
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @default(now()) @updatedAt
+
+  // Relations
+  roles RolePermission[]
+
+  @@unique([resource, action])
+  @@map("access_permission")
+}
+
+model RolePermission {
+  id            BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  role_id       BigInt           @db.UnsignedBigInt
+  permission_id BigInt           @db.UnsignedBigInt
+  created_at    DateTime         @default(now())
+
+  // Relations
+  role       AccessRole       @relation(fields: [role_id], references: [id], onDelete: Cascade)
+  permission AccessPermission @relation(fields: [permission_id], references: [id], onDelete: Cascade)
+
+  @@unique([role_id, permission_id])
+  @@map("role_permission")
+}
+
+model UserRole {
+  id         BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id BigInt    @db.UnsignedBigInt
+  user_id    BigInt    @db.UnsignedBigInt
+  role_id    BigInt    @db.UnsignedBigInt
+  scope_type String?   @db.VarChar(20)
+  scope_id   BigInt?   @db.UnsignedBigInt
+  granted_at DateTime  @default(now())
+  expires_at DateTime?
+  is_active  Boolean   @default(true)
+  created_at DateTime  @default(now())
+  updated_at DateTime  @default(now()) @updatedAt
+
+  // Relations
+  company Company    @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  user    AppUser    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  role    AccessRole @relation(fields: [role_id], references: [id], onDelete: Cascade)
+
+  @@unique([role_id, user_id, is_active], name: "uk_user_role_one_active")
+  @@index([company_id])
+  @@index([user_id])
+  @@index([role_id])
+  @@map("user_role")
+}
+
+model AccessPolicy {
+  id          BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id  BigInt      @db.UnsignedBigInt
+  resource    String      @db.VarChar(100)
+  action      PolicyAction @default(allow)
+  conditions  Json?
+  priority    Int         @default(100) @db.UnsignedInt
+  is_active   Boolean     @default(true)
+  created_at  DateTime    @default(now())
+  updated_at  DateTime    @default(now()) @updatedAt
+
+  // Relations
+  company Company @relation(fields: [company_id], references: [id], onDelete: Cascade)
+
+  @@index([company_id])
+  @@index([resource])
+  @@map("access_policy")
+}
+
+enum PolicyAction {
+  allow
+  deny
+}
+
+// =====================================================
+// OKR SYSTEM
+// =====================================================
+
+model Cycle {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id  BigInt    @db.UnsignedBigInt
+  name        String    @db.VarChar(255)
+  description String?   @db.Text
+  start_date  DateTime  @db.Date
+  end_date    DateTime  @db.Date
+  is_active   Boolean   @default(true)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @default(now()) @updatedAt
+  deleted_at  DateTime?
+
+  // Relations
+  company    Company     @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  objectives Objective[]
+
+  @@index([company_id])
+  @@index([is_active])
+  @@index([start_date, end_date])
+  @@map("cycle")
+}
+
+model Objective {
+  id                  BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id          BigInt         @db.UnsignedBigInt
+  cycle_id            BigInt         @db.UnsignedBigInt
+  owner_id            BigInt         @db.UnsignedBigInt
+  team_id             BigInt?        @db.UnsignedBigInt
+  title               String         @db.VarChar(500)
+  description         String?        @db.Text
+  scope               ObjectiveScope
+  status              ObjectiveStatus @default(draft)
+  progress_percentage Decimal        @default(0.00) @db.Decimal(5, 2)
+  weight              Decimal        @default(1.00) @db.Decimal(3, 2)
+  created_at          DateTime       @default(now())
+  updated_at          DateTime       @default(now()) @updatedAt
+  deleted_at          DateTime?
+
+  // Relations
+  company    Company      @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  cycle      Cycle        @relation(fields: [cycle_id], references: [id], onDelete: Cascade)
+  owner      AppUser      @relation("ObjectiveOwner", fields: [owner_id], references: [id], onDelete: Restrict)
+  team       Team?        @relation(fields: [team_id], references: [id], onDelete: SetNull)
+  keyResults KeyResult[]
+
+  @@index([company_id])
+  @@index([cycle_id])
+  @@index([owner_id])
+  @@index([team_id])
+  @@index([scope])
+  @@index([company_id, cycle_id, scope, status], name: "idx_objective_company_cycle_scope_status")
+  @@map("objective")
+}
+
+enum ObjectiveScope {
+  company
+  team
+  individual
+}
+
+enum ObjectiveStatus {
+  draft
+  active
+  paused
+  completed
+  cancelled
+}
+
+model KeyResult {
+  id                  BigInt        @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id          BigInt        @db.UnsignedBigInt
+  objective_id        BigInt        @db.UnsignedBigInt
+  owner_id            BigInt        @db.UnsignedBigInt
+  title               String        @db.VarChar(500)
+  description         String?       @db.Text
+  type                KrType        @default(percentage)
+  target_value        Decimal       @db.Decimal(15, 2)
+  current_value       Decimal       @default(0.00) @db.Decimal(15, 2)
+  unit                String?       @db.VarChar(50)
+  progress_percentage Decimal       @default(0.00) @db.Decimal(5, 2)
+  weight              Decimal       @default(1.00) @db.Decimal(3, 2)
+  status              KrStatus      @default(active)
+  created_at          DateTime      @default(now())
+  updated_at          DateTime      @default(now()) @updatedAt
+  deleted_at          DateTime?
+
+  // Relations
+  company   Company     @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  objective Objective   @relation(fields: [objective_id], references: [id], onDelete: Cascade)
+  owner     AppUser     @relation(fields: [owner_id], references: [id], onDelete: Restrict)
+  checkins  KrCheckin[]
+
+  @@index([company_id])
+  @@index([objective_id])
+  @@index([owner_id])
+  @@index([objective_id, status], name: "idx_kr_objective_status")
+  @@map("key_result")
+}
+
+enum KrType {
+  percentage
+  number
+  currency
+  boolean
+}
+
+enum KrStatus {
+  active
+  paused
+  completed
+  cancelled
+}
+
+model KrCheckin {
+  id             BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id     BigInt    @db.UnsignedBigInt
+  key_result_id  BigInt    @db.UnsignedBigInt
+  user_id        BigInt    @db.UnsignedBigInt
+  value          Decimal   @db.Decimal(15, 2)
+  progress       Decimal   @db.Decimal(5, 2)
+  comment        String?   @db.Text
+  checkin_date   DateTime  @db.Date
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @default(now()) @updatedAt
+
+  // Relations
+  company   Company   @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  keyResult KeyResult @relation(fields: [key_result_id], references: [id], onDelete: Cascade)
+  user      AppUser   @relation(fields: [user_id], references: [id], onDelete: Restrict)
+
+  @@index([company_id])
+  @@index([key_result_id])
+  @@index([user_id])
+  @@index([key_result_id, checkin_date], name: "idx_kr_checkin_kr_date")
+  @@map("kr_checkin")
+}
+
+model ObjectiveLink {
+  id               BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id       BigInt    @db.UnsignedBigInt
+  parent_id        BigInt    @db.UnsignedBigInt
+  child_id         BigInt    @db.UnsignedBigInt
+  link_type        String    @default("supports") @db.VarChar(50)
+  created_at       DateTime  @default(now())
+  updated_at       DateTime  @default(now()) @updatedAt
+
+  // Relations
+  company Company @relation(fields: [company_id], references: [id], onDelete: Cascade)
+
+  @@unique([parent_id, child_id, link_type], name: "uk_objective_link_unique")
+  @@index([company_id])
+  @@index([parent_id])
+  @@index([child_id])
+  @@map("objective_link")
+}
+
+// =====================================================
+// SKILLS SYSTEM
+// =====================================================
+
+model SkillGroup {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  name        String    @db.VarChar(255)
+  description String?   @db.Text
+  color       String?   @db.VarChar(7)
+  is_active   Boolean   @default(true)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @default(now()) @updatedAt
+
+  // Relations
+  skills Skill[]
+
+  @@map("skill_group")
+}
+
+model Skill {
+  id           BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  group_id     BigInt    @db.UnsignedBigInt
+  name         String    @db.VarChar(255)
+  description  String?   @db.Text
+  is_active    Boolean   @default(true)
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @default(now()) @updatedAt
+
+  // Relations
+  group           SkillGroup        @relation(fields: [group_id], references: [id], onDelete: Cascade)
+  personSkills    PersonSkill[]
+  roleSkills      RoleSkill[]
+  assessments     SkillAssessment[]
+
+  @@index([group_id])
+  @@index([is_active])
+  @@map("skill")
+}
+
+model PersonSkill {
+  id                BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id        BigInt    @db.UnsignedBigInt
+  user_id           BigInt    @db.UnsignedBigInt
+  skill_id          BigInt    @db.UnsignedBigInt
+  current_level     Int       @db.UnsignedTinyInt
+  target_level      Int?      @db.UnsignedTinyInt
+  last_assessed_at  DateTime?
+  created_at        DateTime  @default(now())
+  updated_at        DateTime  @default(now()) @updatedAt
+
+  // Relations
+  company Company @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  user    AppUser @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  skill   Skill   @relation(fields: [skill_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, skill_id])
+  @@index([company_id])
+  @@index([user_id])
+  @@index([skill_id])
+  @@index([company_id, user_id, skill_id], name: "idx_person_skill_company_user_skill")
+  @@map("person_skill")
+}
+
+model RoleSkill {
+  id            BigInt  @id @default(autoincrement()) @db.UnsignedBigInt
+  job_title_id  BigInt  @db.UnsignedBigInt
+  skill_id      BigInt  @db.UnsignedBigInt
+  required_level Int    @db.UnsignedTinyInt
+  is_mandatory  Boolean @default(false)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @default(now()) @updatedAt
+
+  // Relations
+  jobTitle JobTitle @relation(fields: [job_title_id], references: [id], onDelete: Cascade)
+  skill    Skill    @relation(fields: [skill_id], references: [id], onDelete: Cascade)
+
+  @@unique([job_title_id, skill_id])
+  @@index([job_title_id])
+  @@index([skill_id])
+  @@map("role_skill")
+}
+
+model SkillAssessment {
+  id         BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id BigInt    @db.UnsignedBigInt
+  user_id    BigInt    @db.UnsignedBigInt
+  skill_id   BigInt    @db.UnsignedBigInt
+  assessor_id BigInt?  @db.UnsignedBigInt
+  level      Int       @db.UnsignedTinyInt
+  notes      String?   @db.Text
+  assessed_at DateTime @default(now())
+  created_at DateTime  @default(now())
+  updated_at DateTime  @default(now()) @updatedAt
+
+  // Relations
+  company Company @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  user    AppUser @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  skill   Skill   @relation(fields: [skill_id], references: [id], onDelete: Cascade)
+
+  @@index([company_id])
+  @@index([user_id])
+  @@index([skill_id])
+  @@map("skill_assessment")
+}
+
+model SkillAssessmentItem {
+  id            BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  assessment_id BigInt    @db.UnsignedBigInt
+  question      String    @db.Text
+  answer        String?   @db.Text
+  score         Int?      @db.UnsignedTinyInt
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @default(now()) @updatedAt
+
+  @@index([assessment_id])
+  @@map("skill_assessment_item")
+}
+
+// =====================================================
+// EMPLOYMENT & ORGANIZATION
+// =====================================================
+
+model JobTitle {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  name        String    @db.VarChar(255)
+  description String?   @db.Text
+  level       String?   @db.VarChar(50)
+  is_active   Boolean   @default(true)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @default(now()) @updatedAt
+
+  // Relations
+  employments Employment[]
+  roleSkills  RoleSkill[]
+
+  @@map("job_title")
+}
+
+model OrgUnit {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id  BigInt    @db.UnsignedBigInt
+  parent_id   BigInt?   @db.UnsignedBigInt
+  name        String    @db.VarChar(255)
+  description String?   @db.Text
+  type        String    @db.VarChar(50)
+  is_active   Boolean   @default(true)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @default(now()) @updatedAt
+
+  // Relations
+  company     Company      @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  parent      OrgUnit?     @relation("OrgUnitHierarchy", fields: [parent_id], references: [id])
+  children    OrgUnit[]    @relation("OrgUnitHierarchy")
+  employments Employment[]
+
+  @@index([company_id])
+  @@index([parent_id])
+  @@map("org_unit")
+}
+
+model Employment {
+  id           BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id   BigInt    @db.UnsignedBigInt
+  user_id      BigInt    @db.UnsignedBigInt
+  job_title_id BigInt    @db.UnsignedBigInt
+  org_unit_id  BigInt?   @db.UnsignedBigInt
+  manager_id   BigInt?   @db.UnsignedBigInt
+  start_date   DateTime  @db.Date
+  end_date     DateTime? @db.Date
+  salary       Decimal?  @db.Decimal(10, 2)
+  is_current   Boolean   @default(true)
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @default(now()) @updatedAt
+
+  // Relations
+  company  Company  @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  user     AppUser  @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  jobTitle JobTitle @relation(fields: [job_title_id], references: [id], onDelete: Restrict)
+  orgUnit  OrgUnit? @relation(fields: [org_unit_id], references: [id], onDelete: SetNull)
+
+  @@unique([company_id, user_id, is_current], name: "uk_employment_one_current")
+  @@index([company_id])
+  @@index([user_id])
+  @@index([job_title_id])
+  @@index([org_unit_id])
+  @@index([manager_id])
+  @@map("employment")
+}
+
+// =====================================================
+// FEEDBACK SYSTEM
+// =====================================================
+
+model FeedbackItem {
+  id          BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id  BigInt           @db.UnsignedBigInt
+  from_user_id BigInt          @db.UnsignedBigInt
+  to_user_id  BigInt           @db.UnsignedBigInt
+  type        FeedbackType     @default(general)
+  visibility  FeedbackVisibility @default(private)
+  title       String           @db.VarChar(255)
+  content     String           @db.Text
+  tags        Json?
+  created_at  DateTime         @default(now())
+  updated_at  DateTime         @default(now()) @updatedAt
+  deleted_at  DateTime?
+
+  // Relations
+  company  Company @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  fromUser AppUser @relation("FeedbackFrom", fields: [from_user_id], references: [id], onDelete: Restrict)
+  toUser   AppUser @relation("FeedbackTo", fields: [to_user_id], references: [id], onDelete: Restrict)
+
+  @@index([company_id])
+  @@index([from_user_id])
+  @@index([to_user_id])
+  @@index([company_id, to_user_id, visibility], name: "idx_feedback_company_to_visibility")
+  @@map("feedback_item")
+}
+
+enum FeedbackType {
+  general
+  performance
+  development
+  recognition
+}
+
+enum FeedbackVisibility {
+  private
+  public
+  team
+}
+
+model Kudos {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id  BigInt    @db.UnsignedBigInt
+  from_user_id BigInt   @db.UnsignedBigInt
+  to_user_id  BigInt    @db.UnsignedBigInt
+  message     String    @db.Text
+  badge       String?   @db.VarChar(50)
+  is_public   Boolean   @default(true)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @default(now()) @updatedAt
+
+  // Relations
+  company  Company @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  fromUser AppUser @relation("KudosFrom", fields: [from_user_id], references: [id], onDelete: Restrict)
+  toUser   AppUser @relation("KudosTo", fields: [to_user_id], references: [id], onDelete: Restrict)
+
+  @@index([company_id])
+  @@index([from_user_id])
+  @@index([to_user_id])
+  @@map("kudos")
+}
+
+model OneOnOne {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id  BigInt    @db.UnsignedBigInt
+  manager_id  BigInt    @db.UnsignedBigInt
+  employee_id BigInt    @db.UnsignedBigInt
+  title       String    @db.VarChar(255)
+  agenda      String?   @db.Text
+  notes       String?   @db.Text
+  scheduled_at DateTime
+  duration_minutes Int?  @db.UnsignedInt
+  status      OneOnOneStatus @default(scheduled)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @default(now()) @updatedAt
+
+  // Relations
+  company  Company            @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  manager  AppUser            @relation("OneOnOneManager", fields: [manager_id], references: [id], onDelete: Restrict)
+  employee AppUser            @relation("OneOnOneEmployee", fields: [employee_id], references: [id], onDelete: Restrict)
+  actions  OneOnOneAction[]
+
+  @@index([company_id])
+  @@index([manager_id])
+  @@index([employee_id])
+  @@index([scheduled_at])
+  @@map("one_on_one")
+}
+
+enum OneOnOneStatus {
+  scheduled
+  completed
+  cancelled
+  rescheduled
+}
+
+model OneOnOneAction {
+  id           BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  one_on_one_id BigInt   @db.UnsignedBigInt
+  description  String    @db.Text
+  owner        String    @db.VarChar(20)
+  due_date     DateTime? @db.Date
+  is_completed Boolean   @default(false)
+  completed_at DateTime?
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @default(now()) @updatedAt
+
+  // Relations
+  oneOnOne OneOnOne @relation(fields: [one_on_one_id], references: [id], onDelete: Cascade)
+
+  @@index([one_on_one_id])
+  @@index([due_date])
+  @@map("one_on_one_action")
+}
+
+// =====================================================
+// SURVEY SYSTEM
+// =====================================================
+
+model Survey {
+  id           BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id   BigInt      @db.UnsignedBigInt
+  title        String      @db.VarChar(255)
+  description  String?     @db.Text
+  type         SurveyType
+  is_anonymous Boolean     @default(true)
+  start_date   DateTime
+  end_date     DateTime
+  is_active    Boolean     @default(true)
+  created_at   DateTime    @default(now())
+  updated_at   DateTime    @default(now()) @updatedAt
+  deleted_at   DateTime?
+
+  // Relations
+  company    Company           @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  questions  SurveyQuestion[]
+  dispatches SurveyDispatch[]
+  responses  SurveyResponse[]
+
+  @@index([company_id])
+  @@index([type])
+  @@index([is_active])
+  @@index([start_date, end_date])
+  @@map("survey")
+}
+
+enum SurveyType {
+  enps
+  clima
+  engagement
+  custom
+}
+
+model SurveyQuestion {
+  id          BigInt       @id @default(autoincrement()) @db.UnsignedBigInt
+  survey_id   BigInt       @db.UnsignedBigInt
+  question    String       @db.Text
+  type        QuestionType @default(scale)
+  options     Json?
+  is_required Boolean      @default(true)
+  order_index Int          @db.UnsignedInt
+  created_at  DateTime     @default(now())
+  updated_at  DateTime     @default(now()) @updatedAt
+
+  // Relations
+  survey Survey @relation(fields: [survey_id], references: [id], onDelete: Cascade)
+
+  @@index([survey_id])
+  @@index([order_index])
+  @@map("survey_question")
+}
+
+enum QuestionType {
+  scale
+  text
+  choice
+  multiple_choice
+}
+
+model SurveyDispatch {
+  id         BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id BigInt    @db.UnsignedBigInt
+  survey_id  BigInt    @db.UnsignedBigInt
+  target_type String   @db.VarChar(20)
+  target_id  BigInt?   @db.UnsignedBigInt
+  sent_at    DateTime  @default(now())
+  created_at DateTime  @default(now())
+  updated_at DateTime  @default(now()) @updatedAt
+
+  // Relations
+  company Company @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  survey  Survey  @relation(fields: [survey_id], references: [id], onDelete: Cascade)
+
+  @@index([company_id])
+  @@index([survey_id])
+  @@index([target_type, target_id])
+  @@map("survey_dispatch")
+}
+
+model SurveyResponse {
+  id           BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id   BigInt    @db.UnsignedBigInt
+  survey_id    BigInt    @db.UnsignedBigInt
+  question_id  BigInt    @db.UnsignedBigInt
+  user_id      BigInt?   @db.UnsignedBigInt
+  response_token String? @db.VarChar(255)
+  answer       Json
+  submitted_at DateTime  @default(now())
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @default(now()) @updatedAt
+
+  // Relations
+  company  Company @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  survey   Survey  @relation(fields: [survey_id], references: [id], onDelete: Cascade)
+
+  @@index([company_id])
+  @@index([survey_id])
+  @@index([question_id])
+  @@index([user_id])
+  @@index([response_token])
+  @@map("survey_response")
+}
+
+// =====================================================
+// SYSTEM TABLES
+// =====================================================
+
+model Session {
+  id           String    @id @db.VarChar(255)
+  company_id   BigInt    @db.UnsignedBigInt
+  user_id      BigInt    @db.UnsignedBigInt
+  refresh_token String   @db.VarChar(500)
+  expires_at   DateTime
+  user_agent   String?   @db.Text
+  ip_address   String?   @db.VarChar(45)
+  is_active    Boolean   @default(true)
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @default(now()) @updatedAt
+
+  // Relations
+  company Company @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  user    AppUser @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([company_id])
+  @@index([user_id])
+  @@index([refresh_token])
+  @@index([expires_at])
+  @@map("session")
+}
+
+model AuditLog {
+  id         BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id BigInt    @db.UnsignedBigInt
+  user_id    BigInt?   @db.UnsignedBigInt
+  action     String    @db.VarChar(100)
+  resource   String    @db.VarChar(100)
+  resource_id BigInt?  @db.UnsignedBigInt
+  old_values Json?
+  new_values Json?
+  ip_address String?   @db.VarChar(45)
+  user_agent String?   @db.Text
+  created_at DateTime  @default(now())
+
+  // Relations
+  company Company  @relation(fields: [company_id], references: [id], onDelete: Cascade)
+  user    AppUser? @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@index([company_id])
+  @@index([user_id])
+  @@index([action])
+  @@index([resource])
+  @@index([created_at])
+  @@map("audit_log")
+}
+
+model Tag {
+  id         BigInt  @id @default(autoincrement()) @db.UnsignedBigInt
+  name       String  @unique @db.VarChar(100)
+  color      String? @db.VarChar(7)
+  created_at DateTime @default(now())
+  updated_at DateTime @default(now()) @updatedAt
+
+  // Relations
+  tagMaps TagMap[]
+
+  @@map("tag")
+}
+
+model TagMap {
+  id          BigInt  @id @default(autoincrement()) @db.UnsignedBigInt
+  tag_id      BigInt  @db.UnsignedBigInt
+  resource    String  @db.VarChar(100)
+  resource_id BigInt  @db.UnsignedBigInt
+  created_at  DateTime @default(now())
+
+  // Relations
+  tag Tag @relation(fields: [tag_id], references: [id], onDelete: Cascade)
+
+  @@unique([tag_id, resource, resource_id])
+  @@index([resource, resource_id])
+  @@map("tag_map")
+}
+
+// =====================================================
+// INTEGRATION SYSTEM
+// =====================================================
+
+model Integration {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id  BigInt    @db.UnsignedBigInt
+  name        String    @db.VarChar(255)
+  type        String    @db.VarChar(50)
+  config      Json
+  is_active   Boolean   @default(true)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @default(now()) @updatedAt
+
+  // Relations
+  company Company @relation(fields: [company_id], references: [id], onDelete: Cascade)
+
+  @@index([company_id])
+  @@index([type])
+  @@map("integration")
+}
+
+model WebhookSubscription {
+  id         BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  company_id BigInt    @db.UnsignedBigInt
+  url        String    @db.VarChar(500)
+  events     Json
+  secret     String    @db.VarChar(255)
+  is_active  Boolean   @default(true)
+  created_at DateTime  @default(now())
+  updated_at DateTime  @default(now()) @updatedAt
+
+  // Relations
+  company Company @relation(fields: [company_id], references: [id], onDelete: Cascade)
+
+  @@index([company_id])
+  @@map("webhook_subscription")
+}
