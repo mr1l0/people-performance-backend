@@ -102,16 +102,7 @@ async function bootstrap() {
     },
   });
 
-  // Health check endpoint
-  app.getHttpAdapter().get('/health', (req, res) => {
-    res.json({
-      status: 'ok',
-      timestamp: new Date().toISOString(),
-      uptime: process.uptime(),
-      environment: configService.get('NODE_ENV'),
-      version: process.env.npm_package_version || '1.0.0',
-    });
-  });
+  // Health check endpoint is now handled by AppController
 
   const port = configService.get('PORT', 3000);
   await app.listen(port);

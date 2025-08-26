@@ -83,7 +83,7 @@ export class AuthController {
     const ip = request.ip || request.connection.remoteAddress;
 
     const tokens = await this.authService.login(loginDto, userAgent, ip);
-    
+
     return { data: tokens };
   }
 
@@ -132,7 +132,7 @@ export class AuthController {
     const ip = request.ip || request.connection.remoteAddress;
 
     const tokens = await this.authService.refresh(refreshDto, userAgent, ip);
-    
+
     return { data: tokens };
   }
 

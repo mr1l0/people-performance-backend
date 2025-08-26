@@ -27,7 +27,7 @@ describe('AuthController (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     prisma = moduleFixture.get<PrismaService>(PrismaService);
-    
+
     await app.init();
 
     // Create test data
@@ -118,7 +118,7 @@ describe('AuthController (e2e)', () => {
           email: 'test@e2etest.com',
           password: 'password123',
         });
-      
+
       refreshToken = loginResponse.body.data.refreshToken;
     });
 
@@ -160,7 +160,7 @@ describe('AuthController (e2e)', () => {
           email: 'test@e2etest.com',
           password: 'password123',
         });
-      
+
       accessToken = loginResponse.body.data.accessToken;
     });
 
@@ -206,7 +206,7 @@ describe('AuthController (e2e)', () => {
           email: 'test@e2etest.com',
           password: 'password123',
         });
-      
+
       accessToken = loginResponse.body.data.accessToken;
     });
 

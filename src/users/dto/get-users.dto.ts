@@ -21,7 +21,7 @@ export class GetUsersDto {
   @IsInt()
   @Min(1)
   @Max(200)
-  limit?: number = 50;
+    limit?: number = 50;
 
   @ApiPropertyOptional({
     description: 'Cursor for pagination',
@@ -29,7 +29,7 @@ export class GetUsersDto {
   })
   @IsOptional()
   @IsString()
-  cursor?: string;
+    cursor?: string;
 
   @ApiPropertyOptional({
     description: 'Filter by team ID',
@@ -37,7 +37,7 @@ export class GetUsersDto {
   })
   @IsOptional()
   @IsString()
-  teamId?: string;
+    teamId?: string;
 
   @ApiPropertyOptional({
     description: 'Filter by manager ID',
@@ -45,7 +45,7 @@ export class GetUsersDto {
   })
   @IsOptional()
   @IsString()
-  managerId?: string;
+    managerId?: string;
 
   @ApiPropertyOptional({
     description: 'Filter by active status',
@@ -58,7 +58,7 @@ export class GetUsersDto {
     return value;
   })
   @IsBoolean()
-  isActive?: boolean;
+    isActive?: boolean;
 
   @ApiPropertyOptional({
     description: 'Search in name and email',
@@ -66,7 +66,7 @@ export class GetUsersDto {
   })
   @IsOptional()
   @IsString()
-  search?: string;
+    search?: string;
 
   @ApiPropertyOptional({
     description: 'Sort field and order (prefix with - for desc)',
@@ -75,5 +75,5 @@ export class GetUsersDto {
   })
   @IsOptional()
   @IsString()
-  sort?: string = '-created_at';
+    sort?: string = '-created_at';
 }

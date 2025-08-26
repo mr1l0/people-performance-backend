@@ -89,8 +89,8 @@ export class RbacGuard implements CanActivate {
 
     // Add roles and permissions to request for further use
     request.userRoles = userRoles;
-    request.userPermissions = userRoles.flatMap(ur => 
-      ur.role.permissions.map(rp => rp.permission.action)
+    request.userPermissions = userRoles.flatMap(ur =>
+      ur.role.permissions.map(rp => rp.permission.action),
     );
 
     this.logger.debug({

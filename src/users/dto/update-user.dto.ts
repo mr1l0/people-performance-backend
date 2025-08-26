@@ -15,7 +15,7 @@ export class UpdateUserDto {
   })
   @IsOptional()
   @IsEmail({}, { message: 'Please provide a valid email address' })
-  email?: string;
+    email?: string;
 
   @ApiPropertyOptional({
     description: 'User password',
@@ -27,7 +27,7 @@ export class UpdateUserDto {
   @IsString()
   @MinLength(8, { message: 'Password must be at least 8 characters long' })
   @MaxLength(128, { message: 'Password must not exceed 128 characters' })
-  password?: string;
+    password?: string;
 
   @ApiPropertyOptional({
     description: 'User first name',
@@ -37,7 +37,7 @@ export class UpdateUserDto {
   @IsOptional()
   @IsString()
   @MaxLength(100, { message: 'First name must not exceed 100 characters' })
-  first_name?: string;
+    first_name?: string;
 
   @ApiPropertyOptional({
     description: 'User last name',
@@ -47,7 +47,7 @@ export class UpdateUserDto {
   @IsOptional()
   @IsString()
   @MaxLength(100, { message: 'Last name must not exceed 100 characters' })
-  last_name?: string;
+    last_name?: string;
 
   @ApiPropertyOptional({
     description: 'User avatar URL',
@@ -55,5 +55,5 @@ export class UpdateUserDto {
   })
   @IsOptional()
   @IsUrl({}, { message: 'Please provide a valid URL for avatar' })
-  avatar_url?: string;
+    avatar_url?: string;
 }

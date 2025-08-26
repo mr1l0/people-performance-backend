@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import * as argon2 from 'argon2';
 import { AppModule } from './../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { TestDataSeed } from '../src/database/seeds/test-data.seed';
@@ -20,7 +21,7 @@ describe('AppController (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     prisma = moduleFixture.get<PrismaService>(PrismaService);
-    
+
     await app.init();
 
     // Seed test data
@@ -120,7 +121,7 @@ describe('AppController (e2e)', () => {
           expect(res.body).toHaveProperty('meta');
           expect(Array.isArray(res.body.data)).toBe(true);
           expect(res.body.data.length).toBe(4); // 4 users in company 1
-          
+
           // Check that all users belong to company 1
           const emails = res.body.data.map((user: any) => user.email);
           expect(emails).toContain('admin@testcompany1.com');
@@ -206,18 +207,22 @@ describe('AppController (e2e)', () => {
         data: {
           name: 'Other Company',
           domain: 'other.com',
-          settings: {},
+          timezone: 'America/Sao_Paulo',
+          locale: 'pt-BR',
+          min_response_threshold: 5,
+          is_active: true,
         },
       });
 
       const hashedPassword = await argon2.hash('password123');
-      const otherUser = await prisma.user.create({
+      const otherUser = await prisma.appUser.create({
         data: {
           email: 'other@other.com',
           password_hash: hashedPassword,
           first_name: 'Other',
           last_name: 'User',
           company_id: otherCompany.id,
+          is_active: true,
         },
       });
       otherCompanyUserId = otherUser.id.toString();
@@ -235,13 +240,13 @@ describe('AppController (e2e)', () => {
     afterAll(async () => {
       // Cleanup other company data
       await prisma.session.deleteMany({ where: { user_id: BigInt(otherCompanyUserId) } });
-      await prisma.user.delete({ where: { id: BigInt(otherCompanyUserId) } });
-      const otherCompany = await prisma.user.findUnique({
+      const otherUser = await prisma.appUser.findUnique({
         where: { id: BigInt(otherCompanyUserId) },
         select: { company_id: true },
       });
-      if (otherCompany) {
-        await prisma.company.delete({ where: { id: otherCompany.company_id } });
+      await prisma.appUser.delete({ where: { id: BigInt(otherCompanyUserId) } });
+      if (otherUser) {
+        await prisma.company.delete({ where: { id: otherUser.company_id } });
       }
     });
 

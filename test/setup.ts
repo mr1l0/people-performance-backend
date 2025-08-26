@@ -11,7 +11,7 @@ beforeAll(async () => {
   // Set test environment
   process.env.NODE_ENV = 'test';
   process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'mysql://test:test@localhost:3306/people_performance_test';
-  
+
   const moduleRef = await Test.createTestingModule({
     imports: [
       ConfigModule.forRoot({
@@ -24,7 +24,7 @@ beforeAll(async () => {
   }).compile();
 
   prisma = moduleRef.get<PrismaService>(PrismaService);
-  
+
   // Connect to test database
   await prisma.$connect();
 });
@@ -43,7 +43,7 @@ afterAll(async () => {
 // Helper function to clean database
 async function cleanDatabase() {
   if (!prisma) return;
-  
+
   try {
     // Delete in reverse order of dependencies
     await prisma.auditLog.deleteMany();
@@ -78,7 +78,7 @@ global.testUtils = {
       },
     });
   },
-  
+
   createTestUser: async (companyId: string, data: any = {}) => {
     return prisma.appUser.create({
       data: {
@@ -92,7 +92,7 @@ global.testUtils = {
       },
     });
   },
-  
+
   createTestRole: async (companyId: string, data: any = {}) => {
     return prisma.accessRole.create({
       data: {

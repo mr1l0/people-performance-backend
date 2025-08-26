@@ -152,7 +152,7 @@ export class AbacGuard implements CanActivate {
     for (const condition of policy.conditions) {
       const contextValue = this.getContextValue(condition.field, user, request);
       const matches = this.evaluateCondition(contextValue, condition.operator, condition.value);
-      
+
       if (!matches) {
         return false;
       }

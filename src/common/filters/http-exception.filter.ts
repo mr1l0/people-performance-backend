@@ -40,17 +40,17 @@ export class HttpExceptionFilter implements ExceptionFilter {
     // Handle different types of exception responses
     if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
       const responseObj = exceptionResponse as any;
-      
+
       if (responseObj.message) {
-        errorMessage = Array.isArray(responseObj.message) 
-          ? responseObj.message.join(', ') 
+        errorMessage = Array.isArray(responseObj.message)
+          ? responseObj.message.join(', ')
           : responseObj.message;
       }
-      
+
       if (responseObj.error) {
         errorCode = responseObj.error;
       }
-      
+
       if (responseObj.details) {
         errorDetails = responseObj.details;
       }

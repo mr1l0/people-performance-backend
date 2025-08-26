@@ -8,6 +8,7 @@ import { ThrottlerGuard } from '@nestjs/throttler';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
+import { AppController } from './app.controller';
 // import { TeamsModule } from './teams/teams.module';
 // import { OkrModule } from './okr/okr.module';
 // import { SkillsModule } from './skills/skills.module';
@@ -61,6 +62,7 @@ import { UsersModule } from './users/users.module';
     // AccessModule,
     // IntegrationModule,
   ],
+  controllers: [AppController],
   providers: [
     {
       provide: APP_GUARD,

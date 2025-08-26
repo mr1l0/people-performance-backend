@@ -1,10 +1,44 @@
 "use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const testing_1 = require("@nestjs/testing");
 const supertest_1 = __importDefault(require("supertest"));
+const argon2 = __importStar(require("argon2"));
 const app_module_1 = require("./../src/app.module");
 const prisma_service_1 = require("../src/prisma/prisma.service");
 const test_data_seed_1 = require("../src/database/seeds/test-data.seed");
@@ -185,17 +219,21 @@ describe('AppController (e2e)', () => {
                 data: {
                     name: 'Other Company',
                     domain: 'other.com',
-                    settings: {},
+                    timezone: 'America/Sao_Paulo',
+                    locale: 'pt-BR',
+                    min_response_threshold: 5,
+                    is_active: true,
                 },
             });
             const hashedPassword = await argon2.hash('password123');
-            const otherUser = await prisma.user.create({
+            const otherUser = await prisma.appUser.create({
                 data: {
                     email: 'other@other.com',
                     password_hash: hashedPassword,
                     first_name: 'Other',
                     last_name: 'User',
                     company_id: otherCompany.id,
+                    is_active: true,
                 },
             });
             otherCompanyUserId = otherUser.id.toString();
@@ -209,13 +247,13 @@ describe('AppController (e2e)', () => {
         });
         afterAll(async () => {
             await prisma.session.deleteMany({ where: { user_id: BigInt(otherCompanyUserId) } });
-            await prisma.user.delete({ where: { id: BigInt(otherCompanyUserId) } });
-            const otherCompany = await prisma.user.findUnique({
+            const otherUser = await prisma.appUser.findUnique({
                 where: { id: BigInt(otherCompanyUserId) },
                 select: { company_id: true },
             });
-            if (otherCompany) {
-                await prisma.company.delete({ where: { id: otherCompany.company_id } });
+            await prisma.appUser.delete({ where: { id: BigInt(otherCompanyUserId) } });
+            if (otherUser) {
+                await prisma.company.delete({ where: { id: otherUser.company_id } });
             }
         });
         it('should not access users from other company', () => {

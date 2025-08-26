@@ -6,13 +6,13 @@ import { randomUUID } from 'crypto';
 export class RequestIdMiddleware implements NestMiddleware {
   use(req: Request, res: Response, next: NextFunction) {
     const requestId = req.headers['x-request-id'] as string || randomUUID();
-    
+
     // Add to request object
     (req as any).requestId = requestId;
-    
+
     // Add to response headers
     res.setHeader('X-Request-ID', requestId);
-    
+
     next();
   }
 }

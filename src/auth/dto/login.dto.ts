@@ -7,7 +7,7 @@ export class LoginDto {
     example: 'user@company.com',
   })
   @IsEmail({}, { message: 'Please provide a valid email address' })
-  email!: string;
+    email!: string;
 
   @ApiProperty({
     description: 'User password',
@@ -18,5 +18,5 @@ export class LoginDto {
   @IsString()
   @MinLength(8, { message: 'Password must be at least 8 characters long' })
   @MaxLength(128, { message: 'Password must not exceed 128 characters' })
-  password!: string;
+    password!: string;
 }

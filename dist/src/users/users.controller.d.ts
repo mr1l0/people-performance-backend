@@ -24,35 +24,35 @@ export declare class UsersController {
             updated_at: Date;
             roles: {
                 role: {
+                    description: string | null;
                     id: bigint;
                     name: string;
-                    description: string | null;
                 };
                 granted_at: Date;
             }[];
             employments: {
+                jobTitle: {
+                    description: string | null;
+                    id: bigint;
+                    name: string;
+                };
+                orgUnit: {
+                    description: string | null;
+                    id: bigint;
+                    name: string;
+                } | null;
                 id: bigint;
                 start_date: Date;
                 end_date: Date | null;
-                jobTitle: {
-                    id: bigint;
-                    name: string;
-                    description: string | null;
-                };
-                orgUnit: {
-                    id: bigint;
-                    name: string;
-                    description: string | null;
-                } | null;
             }[];
             teamMemberships: {
-                role: import(".prisma/client").$Enums.TeamRole;
-                joined_at: Date | null;
                 team: {
+                    description: string | null;
                     id: bigint;
                     name: string;
-                    description: string | null;
                 };
+                role: import(".prisma/client").$Enums.TeamRole;
+                joined_at: Date | null;
             }[];
         };
     }>;

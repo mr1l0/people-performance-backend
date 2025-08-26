@@ -78,15 +78,6 @@ async function bootstrap() {
             operationsSorter: 'alpha',
         },
     });
-    app.getHttpAdapter().get('/health', (req, res) => {
-        res.json({
-            status: 'ok',
-            timestamp: new Date().toISOString(),
-            uptime: process.uptime(),
-            environment: configService.get('NODE_ENV'),
-            version: process.env.npm_package_version || '1.0.0',
-        });
-    });
     const port = configService.get('PORT', 3000);
     await app.listen(port);
     logger.log(`🚀 Application is running on: http://localhost:${port}`);

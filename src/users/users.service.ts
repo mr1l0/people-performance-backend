@@ -251,7 +251,7 @@ export class UsersService {
 
   async update(id: string, companyId: string, updateUserDto: UpdateUserDto) {
     const { password, ...updateData } = updateUserDto;
-    
+
     const data: any = {
       ...updateData,
       updated_at: new Date(),

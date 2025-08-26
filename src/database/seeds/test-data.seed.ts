@@ -10,12 +10,12 @@ export class TestDataSeed {
     sessions: string[];
     roles: bigint[];
   } = {
-    companies: [],
-    users: [],
-    teams: [],
-    sessions: [],
-    roles: [],
-  };
+      companies: [],
+      users: [],
+      teams: [],
+      sessions: [],
+      roles: [],
+    };
 
   constructor(prisma: PrismaService) {
     this.prisma = prisma;
@@ -52,7 +52,7 @@ export class TestDataSeed {
 
       // Create test users for company 1
       const hashedPassword = await argon2.hash('TestPassword123!');
-      
+
       const admin1 = await this.prisma.appUser.create({
         data: {
           email: 'admin@testcompany1.com',
@@ -295,7 +295,7 @@ export class TestDataSeed {
       console.log(`Created ${this.createdData.companies.length} companies`);
       console.log(`Created ${this.createdData.users.length} users`);
       console.log(`Created ${this.createdData.teams.length} teams`);
-      
+
       return {
         companies: {
           company1: company1.id.toString(),
@@ -329,7 +329,7 @@ export class TestDataSeed {
 
     try {
       // Delete in reverse order of creation to respect foreign key constraints
-      
+
       // Delete sessions
       if (this.createdData.sessions.length > 0) {
         await this.prisma.session.deleteMany({

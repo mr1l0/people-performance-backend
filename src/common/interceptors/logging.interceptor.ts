@@ -18,7 +18,7 @@ export class LoggingInterceptor implements NestInterceptor {
     const request = context.switchToHttp().getRequest<Request>();
     const response = context.switchToHttp().getResponse<Response>();
     const { method, url, headers, body, query, params } = request;
-    
+
     // Generate request ID if not present
     const requestId = headers['x-request-id'] || uuidv4();
     (request as any)['requestId'] = requestId;
@@ -51,7 +51,7 @@ export class LoggingInterceptor implements NestInterceptor {
       tap({
         next: (data) => {
           const duration = Date.now() - startTime;
-          
+
           this.logger.log({
             type: 'response',
             requestId,
@@ -67,7 +67,7 @@ export class LoggingInterceptor implements NestInterceptor {
         },
         error: (error) => {
           const duration = Date.now() - startTime;
-          
+
           this.logger.error({
             type: 'error',
             requestId,

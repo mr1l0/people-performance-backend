@@ -75,8 +75,8 @@ export class AuthService {
 
     const expiresAt = new Date();
     expiresAt.setDate(
-      expiresAt.getDate() + 
-      parseInt(this.configService.get<string>('JWT_REFRESH_EXPIRATION_DAYS', '7'))
+      expiresAt.getDate() +
+      parseInt(this.configService.get<string>('JWT_REFRESH_EXPIRATION_DAYS', '7')),
     );
 
     await this.prisma.session.create({
@@ -102,7 +102,7 @@ export class AuthService {
 
     const accessToken = this.jwtService.sign(payload);
     const expiresIn = parseInt(
-      this.configService.get<string>('JWT_ACCESS_EXPIRATION_SECONDS', '900')
+      this.configService.get<string>('JWT_ACCESS_EXPIRATION_SECONDS', '900'),
     ); // 15 minutes
 
     this.logger.log({
@@ -168,8 +168,8 @@ export class AuthService {
 
     const newExpiresAt = new Date();
     newExpiresAt.setDate(
-      newExpiresAt.getDate() + 
-      parseInt(this.configService.get<string>('JWT_REFRESH_EXPIRATION_DAYS', '7'))
+      newExpiresAt.getDate() +
+      parseInt(this.configService.get<string>('JWT_REFRESH_EXPIRATION_DAYS', '7')),
     );
 
     // Update session
@@ -194,7 +194,7 @@ export class AuthService {
 
     const accessToken = this.jwtService.sign(payload);
     const expiresIn = parseInt(
-      this.configService.get<string>('JWT_ACCESS_EXPIRATION_SECONDS', '900')
+      this.configService.get<string>('JWT_ACCESS_EXPIRATION_SECONDS', '900'),
     );
 
     this.logger.log({
